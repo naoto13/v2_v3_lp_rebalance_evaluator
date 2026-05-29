@@ -1,0 +1,9 @@
+{
+  "name": "v2-v3-lp-rebalance-evaluator",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.16.0",
+  "scripts": {
+    "deploy": "pnpm dlx wrangler pages deploy . --project-name v2-v3-lp-rebalance-evaluator"
+  }
+}

@@ -1,0 +1,1419 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>V2 / V3 LP Rebalance Evaluator - 2026-05-28</title>
+  <style>
+    :root {
+      --bg: #0d1110;
+      --panel: #141a18;
+      --panel-2: #1b2420;
+      --panel-3: #202b26;
+      --ink: #f0f3ea;
+      --muted: #aab4a8;
+      --line: #334039;
+      --green: #70d89e;
+      --amber: #f0c35e;
+      --red: #ef7b73;
+      --blue: #7fc7dd;
+      --steel: #9fa8ff;
+      --paper: #e6dcc5;
+      --shadow: rgba(0, 0, 0, .34);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 18% 0%, rgba(112, 216, 158, .12), transparent 28rem),
+        radial-gradient(circle at 86% 12%, rgba(127, 199, 221, .10), transparent 24rem),
+        linear-gradient(180deg, #111611 0%, var(--bg) 46rem);
+      font: 14px/1.55 "Avenir Next", "Yu Gothic", "Hiragino Sans", Verdana, sans-serif;
+      letter-spacing: 0;
+    }
+
+    button, input, select {
+      font: inherit;
+      letter-spacing: 0;
+    }
+
+    header {
+      padding: 26px 28px 18px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(13, 17, 16, .88);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      backdrop-filter: blur(14px);
+    }
+
+    .kicker {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--green);
+      font-weight: 800;
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+
+    .kicker::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 20px rgba(112, 216, 158, .8);
+    }
+
+    h1 {
+      margin: 8px 0 0;
+      font-size: clamp(25px, 4vw, 42px);
+      line-height: 1.05;
+      max-width: 1120px;
+      letter-spacing: 0;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: minmax(240px, 1.35fr) repeat(3, minmax(150px, .55fr));
+      gap: 12px;
+      margin-top: 17px;
+    }
+
+    .summary-card,
+    .panel,
+    .metric,
+    .note,
+    .scenario {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: linear-gradient(180deg, rgba(255,255,255,.025), transparent), var(--panel);
+      box-shadow: 0 18px 44px var(--shadow);
+    }
+
+    .summary-card {
+      padding: 13px 14px;
+      min-height: 100px;
+    }
+
+    .summary-card small,
+    .metric small,
+    .scenario small {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 7px;
+    }
+
+    .summary-card strong {
+      display: block;
+      font-size: clamp(20px, 3vw, 31px);
+      line-height: 1.1;
+    }
+
+    .summary-card span {
+      display: block;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    main {
+      padding: 20px 28px 34px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(310px, 420px) minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .panel {
+      overflow: hidden;
+    }
+
+    .panel-head {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      background: var(--panel-2);
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.25;
+      letter-spacing: 0;
+    }
+
+    .panel-head p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .controls {
+      padding: 14px 16px 16px;
+      display: grid;
+      gap: 15px;
+    }
+
+    .strategy-input {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #101513;
+      padding: 12px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .strategy-input h3 {
+      margin: 0;
+      font-size: 15px;
+      letter-spacing: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .strategy-input h3 > span {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .strategy-input h3 small {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .gear-toggle {
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      flex: 0 0 32px;
+      color: var(--muted);
+      background: #0f1412;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      cursor: pointer;
+      padding: 0;
+      line-height: 1;
+    }
+
+    .gear-toggle:hover,
+    .gear-toggle[aria-expanded="true"] {
+      color: #07100b;
+      background: var(--green);
+      border-color: var(--green);
+    }
+
+    .mini-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 11px;
+    }
+
+    .advanced-settings {
+      display: grid;
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--line);
+    }
+
+    .advanced-settings[hidden] {
+      display: none;
+    }
+
+    .helper {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    label {
+      display: grid;
+      gap: 7px;
+    }
+
+    label span {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 12px;
+      min-height: 18px;
+    }
+
+    label b {
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    input[type="number"], select {
+      width: 100%;
+      color: var(--ink);
+      background: #0f1412;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 9px 10px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--green);
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .segmented button,
+    .ghost {
+      color: var(--ink);
+      background: #111715;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 9px 8px;
+      cursor: pointer;
+    }
+
+    .segmented button.active {
+      color: #07100b;
+      background: var(--green);
+      border-color: var(--green);
+      font-weight: 900;
+    }
+
+    .ghost {
+      width: 100%;
+      color: var(--green);
+      font-weight: 800;
+    }
+
+    .grid-metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .metric {
+      padding: 13px;
+      min-height: 106px;
+    }
+
+    .metric strong {
+      display: block;
+      font-size: 23px;
+      line-height: 1.15;
+    }
+
+    .metric em {
+      display: block;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      font-style: normal;
+    }
+
+    .good { color: var(--green); }
+    .bad { color: var(--red); }
+    .warn { color: var(--amber); }
+    .info { color: var(--blue); }
+
+    .curve-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      padding: 10px 14px 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .legend-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-dot::before {
+      content: "";
+      width: 18px;
+      height: 3px;
+      border-radius: 3px;
+      background: var(--green);
+    }
+
+    .legend-wide::before { background: var(--blue); }
+    .legend-v2::before { background: var(--amber); }
+
+    .scenarios {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(190px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .scenario {
+      padding: 14px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .scenario::after {
+      content: "";
+      position: absolute;
+      right: -18px;
+      top: -18px;
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: rgba(112, 216, 158, .08);
+      border: 1px solid rgba(112, 216, 158, .14);
+    }
+
+    .scenario h3 {
+      margin: 0 0 9px;
+      font-size: 17px;
+      letter-spacing: 0;
+    }
+
+    .scenario strong {
+      font-size: 26px;
+      line-height: 1.05;
+    }
+
+    .scenario dl {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px 12px;
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .scenario dt,
+    .scenario dd {
+      margin: 0;
+    }
+
+    .scenario dd {
+      color: var(--ink);
+      text-align: right;
+      font-weight: 800;
+    }
+
+    .table-wrap {
+      overflow: auto;
+      max-height: 440px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      min-width: 880px;
+    }
+
+    th,
+    td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--line);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #23302a;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    th:first-child,
+    td:first-child {
+      text-align: left;
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      background: #151c19;
+    }
+
+    th:first-child {
+      z-index: 3;
+      background: #23302a;
+    }
+
+    tr:hover td,
+    tr:hover td:first-child {
+      background: #1d2924;
+    }
+
+    .viz {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(260px, .7fr);
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    canvas {
+      width: 100%;
+      height: 310px;
+      display: block;
+      background: #0f1412;
+      border-top: 1px solid var(--line);
+    }
+
+    .heatmap {
+      padding: 14px;
+      display: grid;
+      gap: 9px;
+    }
+
+    .heat-row {
+      display: grid;
+      grid-template-columns: 54px repeat(8, minmax(34px, 1fr));
+      gap: 4px;
+      align-items: center;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .heat-cell {
+      min-height: 26px;
+      border-radius: 4px;
+      border: 1px solid rgba(255,255,255,.08);
+      display: grid;
+      place-items: center;
+      color: rgba(255,255,255,.9);
+      font-size: 10px;
+    }
+
+    .note {
+      padding: 14px 16px;
+      color: var(--muted);
+      margin-top: 16px;
+    }
+
+    .note h3 {
+      margin: 0 0 8px;
+      color: var(--ink);
+      font-size: 16px;
+      letter-spacing: 0;
+    }
+
+    .note ul {
+      margin: 0;
+      padding-left: 19px;
+    }
+
+    .note li {
+      margin: 7px 0;
+    }
+
+    code {
+      color: var(--paper);
+      font-size: 12px;
+    }
+
+    @media (min-width: 1121px) and (max-width: 1280px) {
+      header {
+        position: static;
+        padding: 18px 22px 14px;
+      }
+
+      h1 {
+        font-size: clamp(24px, 2.6vw, 32px);
+        line-height: 1.12;
+      }
+
+      .summary {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 12px;
+      }
+
+      .summary-card {
+        min-height: 68px;
+        padding: 9px 10px;
+        box-shadow: none;
+      }
+
+      .summary-card strong {
+        font-size: clamp(17px, 2vw, 21px);
+      }
+
+      .summary-card span {
+        display: none;
+      }
+    }
+
+    @media (max-width: 1120px) {
+      .layout,
+      .viz {
+        grid-template-columns: 1fr;
+      }
+
+      header {
+        position: static;
+        padding: 18px 20px 14px;
+      }
+
+      h1 {
+        font-size: clamp(21px, 3.2vw, 28px);
+        line-height: 1.12;
+      }
+
+      .summary {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 12px;
+      }
+
+      .summary-card {
+        min-height: 66px;
+        padding: 9px 10px;
+        box-shadow: none;
+      }
+
+      .summary-card strong {
+        font-size: clamp(16px, 2.4vw, 21px);
+      }
+
+      .summary-card span {
+        display: none;
+      }
+
+      .grid-metrics,
+      .scenarios {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 680px) {
+      body {
+        font-size: 13px;
+      }
+
+      header,
+      main {
+        padding-left: 14px;
+        padding-right: 14px;
+      }
+
+      header {
+        position: static;
+        padding-top: 10px;
+        padding-bottom: 10px;
+      }
+
+      .kicker {
+        font-size: 10px;
+        gap: 7px;
+      }
+
+      .kicker::before {
+        width: 6px;
+        height: 6px;
+      }
+
+      h1 {
+        margin-top: 5px;
+        font-size: 16px;
+        line-height: 1.18;
+      }
+
+      .summary {
+        display: flex;
+        gap: 6px;
+        margin-top: 8px;
+        overflow-x: auto;
+        padding-bottom: 2px;
+        scrollbar-width: none;
+      }
+
+      .summary::-webkit-scrollbar {
+        display: none;
+      }
+
+      .summary-card {
+        flex: 0 0 132px;
+        min-height: 52px;
+        padding: 7px 8px;
+        box-shadow: none;
+      }
+
+      .summary-card small {
+        font-size: 10px;
+        margin-bottom: 2px;
+      }
+
+      .summary-card strong {
+        font-size: 15px;
+        line-height: 1.08;
+      }
+
+      .summary-card span {
+        display: none;
+      }
+
+      main {
+        padding-top: 12px;
+      }
+
+      .grid-metrics,
+      .scenarios {
+        grid-template-columns: 1fr;
+      }
+
+      .heat-row {
+        grid-template-columns: 42px repeat(8, minmax(28px, 1fr));
+        gap: 3px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="kicker">LP Strategy Calculator</div>
+    <h1>V2固定APRとV3集中流動性のリバランス控除後APRを比較する</h1>
+    <div class="summary" aria-live="polite">
+      <div class="summary-card">
+        <small>現在の判定</small>
+        <strong id="decision">計算中</strong>
+        <span id="decisionDetail">入力値から自動更新します。</span>
+      </div>
+      <div class="summary-card">
+        <small>V3 実質APR</small>
+        <strong id="v3NetApr">-</strong>
+        <span id="v3CostApr">リバランスコスト -</span>
+      </div>
+      <div class="summary-card">
+        <small>V2との差分</small>
+        <strong id="edgeApr">-</strong>
+        <span id="edgeUsd">年間損益差 -</span>
+      </div>
+      <div class="summary-card">
+        <small>V3勝利に必要なAPR</small>
+        <strong id="requiredApr">-</strong>
+        <span id="maxRebals">最大頻度 -</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="layout">
+      <section class="panel" aria-labelledby="controls-title">
+        <div class="panel-head">
+          <h2 id="controls-title">入力</h2>
+          <p>V2、V3広め、V3狭めを別々に指定できます。スリッページはリバランス対象額に対する損失率です。</p>
+        </div>
+        <div class="controls">
+          <label>
+            <span>総元本 <b id="capitalOut">$10,000</b></span>
+            <input id="capital" type="number" min="1" step="100" value="10000">
+          </label>
+
+          <section class="strategy-input" aria-label="V2 input">
+            <h3>V2 <small>リバランスなし</small></h3>
+            <label>
+              <span>APR <b id="v2AprOut">160%</b></span>
+              <input id="v2Apr" type="range" min="0" max="500" step="1" value="160">
+            </label>
+          </section>
+
+          <section class="strategy-input" aria-label="V3 wide input">
+            <h3>
+              <span>V3広め <small>例: 上下15%</small></span>
+              <button class="gear-toggle" type="button" aria-expanded="false" aria-controls="wideAdvanced" title="詳細設定">⚙</button>
+            </h3>
+            <label>
+              <span>表示APR <b id="wideAprOut">100%</b></span>
+              <input id="wideApr" type="range" min="0" max="2500" step="5" value="100">
+            </label>
+            <div class="mini-grid">
+              <label>
+                <span>頻度 <b id="wideRebalsOut">0.20回/日</b></span>
+                <input id="wideRebalsPerDay" type="number" min="0" max="24" step="0.01" value="0.2">
+              </label>
+              <label>
+                <span>対象比率 <b id="wideShareOut">50%</b></span>
+                <input id="wideShare" type="number" min="0" max="100" step="1" value="50">
+              </label>
+              <label>
+                <span>スリッページ <b id="wideSlippageOut">1.00%</b></span>
+                <input id="wideSlippage" type="number" min="0" max="50" step="0.01" value="1">
+              </label>
+              <label>
+                <span>レンジ幅 <b id="wideRangeOut">15.00%</b></span>
+                <input id="wideRange" type="number" min="0.01" max="99" step="0.01" value="15">
+              </label>
+              <label>
+                <span>レンジ方式 <b id="wideRangeModeOut">tick対称</b></span>
+                <select id="wideRangeMode">
+                  <option value="tick" selected>倍率/tick対称</option>
+                  <option value="price">価格±%</option>
+                </select>
+              </label>
+              <label>
+                <span>ガス/回 <b id="wideGasOut">$0.00</b></span>
+                <input id="wideGas" type="number" min="0" step="0.1" value="0">
+              </label>
+            </div>
+            <div class="advanced-settings" id="wideAdvanced" hidden>
+              <div class="mini-grid">
+              <label>
+                <span>初回LP比率 <b id="wideInitialRatioOut">50%</b></span>
+                <input id="wideInitialRatio" type="number" min="0" max="100" step="1" value="50">
+              </label>
+              <label>
+                <span>再投入LP比率 <b id="wideRecenterRatioOut">50%</b></span>
+                <input id="wideRecenterRatio" type="number" min="0" max="100" step="1" value="50">
+              </label>
+              <label>
+                <span>片側化方向 <b id="wideIlOut">自動</b></span>
+                <select id="wideExitDirection">
+                  <option value="worst" selected>悪い方</option>
+                  <option value="up">上抜け</option>
+                  <option value="down">下抜け</option>
+                </select>
+              </label>
+              </div>
+              <p class="helper" id="wideRatioHint">レンジ要求比率を計算中</p>
+            </div>
+          </section>
+
+          <section class="strategy-input" aria-label="V3 tight input">
+            <h3>
+              <span>V3狭め <small>例: 1tick</small></span>
+              <button class="gear-toggle" type="button" aria-expanded="false" aria-controls="tightAdvanced" title="詳細設定">⚙</button>
+            </h3>
+            <label>
+              <span>表示APR <b id="tightAprOut">1700%</b></span>
+              <input id="tightApr" type="range" min="0" max="2500" step="5" value="1700">
+            </label>
+            <div class="mini-grid">
+              <label>
+                <span>頻度 <b id="tightRebalsOut">2.00回/日</b></span>
+                <input id="tightRebalsPerDay" type="number" min="0" max="24" step="0.01" value="2">
+              </label>
+              <label>
+                <span>対象比率 <b id="tightShareOut">50%</b></span>
+                <input id="tightShare" type="number" min="0" max="100" step="1" value="50">
+              </label>
+              <label>
+                <span>スリッページ <b id="tightSlippageOut">1.00%</b></span>
+                <input id="tightSlippage" type="number" min="0" max="50" step="0.01" value="1">
+              </label>
+              <label>
+                <span>レンジ幅 <b id="tightRangeOut">0.01%</b></span>
+                <input id="tightRange" type="number" min="0.01" max="99" step="0.01" value="0.01">
+              </label>
+              <label>
+                <span>レンジ方式 <b id="tightRangeModeOut">tick対称</b></span>
+                <select id="tightRangeMode">
+                  <option value="tick" selected>倍率/tick対称</option>
+                  <option value="price">価格±%</option>
+                </select>
+              </label>
+              <label>
+                <span>ガス/回 <b id="tightGasOut">$0.00</b></span>
+                <input id="tightGas" type="number" min="0" step="0.1" value="0">
+              </label>
+            </div>
+            <div class="advanced-settings" id="tightAdvanced" hidden>
+              <div class="mini-grid">
+              <label>
+                <span>初回LP比率 <b id="tightInitialRatioOut">50%</b></span>
+                <input id="tightInitialRatio" type="number" min="0" max="100" step="1" value="50">
+              </label>
+              <label>
+                <span>再投入LP比率 <b id="tightRecenterRatioOut">50%</b></span>
+                <input id="tightRecenterRatio" type="number" min="0" max="100" step="1" value="50">
+              </label>
+              <label>
+                <span>片側化方向 <b id="tightIlOut">自動</b></span>
+                <select id="tightExitDirection">
+                  <option value="worst" selected>悪い方</option>
+                  <option value="up">上抜け</option>
+                  <option value="down">下抜け</option>
+                </select>
+              </label>
+              </div>
+              <p class="helper" id="tightRatioHint">レンジ要求比率を計算中</p>
+            </div>
+          </section>
+
+          <label>
+            <span>損益分岐表のV3条件 <b id="sensitivityBaseOut">V3狭め</b></span>
+            <select id="sensitivityBase">
+              <option value="tight" selected>V3狭めのコスト条件</option>
+              <option value="wide">V3広めのコスト条件</option>
+            </select>
+          </label>
+          <p class="helper">損益分岐表とヒートマップは、ここで選んだV3の対象比率・スリッページ・片側化IL・ガス条件で計算します。</p>
+
+          <button class="ghost" type="button" id="reset">初期値に戻す</button>
+        </div>
+      </section>
+
+      <section>
+        <div class="grid-metrics">
+          <div class="metric">
+            <small>年間リバランス回数</small>
+            <strong id="annualRebals">-</strong>
+            <em>広め / 狭め</em>
+          </div>
+          <div class="metric">
+            <small>1回あたり損失</small>
+            <strong id="lossPerRebal">-</strong>
+            <em>広め / 狭め</em>
+          </div>
+          <div class="metric">
+            <small id="wideNetProfitLabel">V3広め 年間純利益</small>
+            <strong id="wideNetProfit">-</strong>
+            <em id="wideNetAprText">-</em>
+          </div>
+          <div class="metric">
+            <small id="tightNetProfitLabel">V3狭め 年間純利益</small>
+            <strong id="tightNetProfit">-</strong>
+            <em id="tightNetAprText">-</em>
+          </div>
+        </div>
+
+        <div class="scenarios" id="scenarioCards"></div>
+
+        <section class="panel" aria-labelledby="sensitivity-title">
+          <div class="panel-head">
+            <h2 id="sensitivity-title">リバランス頻度別の損益分岐</h2>
+            <p>選択したV3条件の対象比率・スリッページ・片側化IL・ガスを使い、V3がV2に勝つ最低APRを逆算します。</p>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>頻度</th>
+                  <th>年間回数</th>
+                  <th>年間コストAPR</th>
+                  <th>V3必要APR</th>
+                  <th>広めAPRとの差</th>
+                  <th>狭めAPRとの差</th>
+                  <th id="breakDiffUsdHead">元本換算差額</th>
+                </tr>
+              </thead>
+              <tbody id="breakTable"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <div class="viz">
+          <section class="panel" aria-labelledby="chart-title">
+            <div class="panel-head">
+              <h2 id="chart-title">V3実質APRカーブ</h2>
+              <p>横軸はリバランス回数/日、縦軸は実質APR。広め/狭めそれぞれのコスト条件で描画します。</p>
+            </div>
+            <div class="curve-legend">
+              <span class="legend-dot legend-wide">V3広め</span>
+              <span class="legend-dot">V3狭め</span>
+              <span class="legend-dot legend-v2">V2</span>
+            </div>
+            <canvas id="curve" width="980" height="360" aria-label="V3実質APRカーブ"></canvas>
+          </section>
+
+          <section class="panel" aria-labelledby="heat-title">
+            <div class="panel-head">
+              <h2 id="heat-title">勝敗ヒートマップ</h2>
+              <p>セル内はV2比の実質APR差。緑がV3優位、赤がV2優位です。</p>
+            </div>
+            <div class="heatmap" id="heatmap"></div>
+          </section>
+        </div>
+
+        <section class="note" aria-labelledby="notes-title">
+          <h3 id="notes-title">モデルと指摘事項</h3>
+          <ul>
+            <li>基本式は <code>V3実質APR = V3表示APR - 年間リバランス回数 × (対象比率 × スリッページ + V3式の片側化IL/回) - ガスAPR</code> です。</li>
+            <li>片側化IL/回は、現在価格を1として、Uniswap v3型の流動性式からレンジ端でのLP価値とHODL価値を比較して自動計算します。</li>
+            <li>レンジ方式のデフォルトは倍率/tick対称です。レンジ幅15%なら <code>下限=1/1.15</code>、<code>上限=1.15</code> として、現在価格をtick空間の中心に置きます。</li>
+            <li>初回LP比率は初回サイクルのHODL比較、再投入LP比率は年間化する通常サイクルのHODL比較に使います。画面の年間APR控除は再投入LP比率を使います。</li>
+            <li>V3のAPRが観測時点の瞬間値なら、リバランス頻度よりも「そのAPRが何時間維持されるか」の影響が大きくなります。</li>
+            <li>V3はレンジ外滞在、片側化、IL、MEV、約定失敗、手数料再投資の有無を別途控除すべきです。</li>
+            <li>V2の160% APRも出来高・報酬排出・TVL増加で低下する可能性があるため、同じ期間の実現APRで比較してください。</li>
+          </ul>
+        </section>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const inputs = {
+      capital: $("capital"),
+      v2Apr: $("v2Apr"),
+      wideApr: $("wideApr"),
+      wideRebalsPerDay: $("wideRebalsPerDay"),
+      wideShare: $("wideShare"),
+      wideSlippage: $("wideSlippage"),
+      wideRange: $("wideRange"),
+      wideRangeMode: $("wideRangeMode"),
+      wideGas: $("wideGas"),
+      wideInitialRatio: $("wideInitialRatio"),
+      wideRecenterRatio: $("wideRecenterRatio"),
+      wideExitDirection: $("wideExitDirection"),
+      tightApr: $("tightApr"),
+      tightRebalsPerDay: $("tightRebalsPerDay"),
+      tightShare: $("tightShare"),
+      tightSlippage: $("tightSlippage"),
+      tightRange: $("tightRange"),
+      tightRangeMode: $("tightRangeMode"),
+      tightGas: $("tightGas"),
+      tightInitialRatio: $("tightInitialRatio"),
+      tightRecenterRatio: $("tightRecenterRatio"),
+      tightExitDirection: $("tightExitDirection"),
+      sensitivityBase: $("sensitivityBase")
+    };
+
+    const formatUsd = (value) => {
+      const abs = Math.abs(value);
+      const sign = value < 0 ? "-" : "";
+      return `${sign}$${abs.toLocaleString("en-US", { maximumFractionDigits: abs >= 100 ? 0 : 2 })}`;
+    };
+
+    const formatPct = (value, digits = 1) => `${value.toLocaleString("en-US", {
+      maximumFractionDigits: digits,
+      minimumFractionDigits: digits
+    })}%`;
+
+    const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+
+    const v3RangeStats = (rangePct, rangeMode) => {
+      const width = clamp(rangePct, 0.0001, 0.99);
+      const upper = 1 + width;
+      const lower = rangeMode === "price" ? 1 - width : 1 / upper;
+      const sqrtLower = Math.sqrt(lower);
+      const sqrtUpper = Math.sqrt(upper);
+      const amount0AtEntry = (sqrtUpper - 1) / sqrtUpper;
+      const amount1AtEntry = 1 - sqrtLower;
+      const entryValuePerL = amount0AtEntry + amount1AtEntry;
+      const requiredToken0Share = entryValuePerL > 0 ? amount0AtEntry / entryValuePerL : 0.5;
+      return { width, lower, upper, sqrtLower, sqrtUpper, entryValuePerL, requiredToken0Share };
+    };
+
+    const v3OneSidedIl = (rangePct, rangeMode, token0Share, direction) => {
+      const stats = v3RangeStats(rangePct, rangeMode);
+      const liquidity = 1 / stats.entryValuePerL;
+      const rangeDelta = stats.sqrtUpper - stats.sqrtLower;
+
+      const upperLpValue = liquidity * rangeDelta;
+      const upperHodlValue = token0Share * stats.upper + (1 - token0Share);
+      const upperIl = Math.max(0, 1 - upperLpValue / upperHodlValue);
+
+      const lowerToken0 = liquidity * rangeDelta / (stats.sqrtLower * stats.sqrtUpper);
+      const lowerLpValue = lowerToken0 * stats.lower;
+      const lowerHodlValue = token0Share * stats.lower + (1 - token0Share);
+      const lowerIl = Math.max(0, 1 - lowerLpValue / lowerHodlValue);
+
+      if (direction === "up") return upperIl;
+      if (direction === "down") return lowerIl;
+      return Math.max(upperIl, lowerIl);
+    };
+
+    const readProfile = (prefix) => {
+      const rangePct = clamp((Number(inputs[`${prefix}Range`].value) || 0.01) / 100, 0.0001, 0.99);
+      const rangeMode = inputs[`${prefix}RangeMode`].value;
+      const initialRatio = clamp((Number(inputs[`${prefix}InitialRatio`].value) || 0) / 100, 0, 1);
+      const recenterRatio = clamp((Number(inputs[`${prefix}RecenterRatio`].value) || 0) / 100, 0, 1);
+      const exitDirection = inputs[`${prefix}ExitDirection`].value;
+      return {
+        apr: Number(inputs[`${prefix}Apr`].value),
+        rebalsPerDay: Math.max(Number(inputs[`${prefix}RebalsPerDay`].value) || 0, 0),
+        rebalanceShare: clamp((Number(inputs[`${prefix}Share`].value) || 0) / 100, 0, 1),
+        slippage: Math.max((Number(inputs[`${prefix}Slippage`].value) || 0) / 100, 0),
+        rangePct,
+        rangeMode,
+        initialRatio,
+        recenterRatio,
+        exitDirection,
+        ilPerRebal: v3OneSidedIl(rangePct, rangeMode, recenterRatio, exitDirection),
+        initialIlPerRebal: v3OneSidedIl(rangePct, rangeMode, initialRatio, exitDirection),
+        requiredToken0Share: v3RangeStats(rangePct, rangeMode).requiredToken0Share,
+        lowerPrice: v3RangeStats(rangePct, rangeMode).lower,
+        upperPrice: v3RangeStats(rangePct, rangeMode).upper,
+        gas: Math.max(Number(inputs[`${prefix}Gas`].value) || 0, 0)
+      };
+    };
+
+    const readState = () => {
+      const capital = Math.max(Number(inputs.capital.value) || 0, 1);
+      return {
+        capital,
+        v2Apr: Number(inputs.v2Apr.value),
+        wide: readProfile("wide"),
+        tight: readProfile("tight"),
+        sensitivityBase: inputs.sensitivityBase.value
+      };
+    };
+
+    const evaluateV3 = (profile, state) => {
+      const annualRebals = profile.rebalsPerDay * 365;
+      const lossRatePerRebal = profile.rebalanceShare * profile.slippage;
+      const totalRatePerRebal = lossRatePerRebal + profile.ilPerRebal;
+      const slippageCostApr = annualRebals * lossRatePerRebal * 100;
+      const ilCostApr = annualRebals * profile.ilPerRebal * 100;
+      const gasApr = annualRebals * profile.gas / state.capital * 100;
+      const costApr = slippageCostApr + ilCostApr + gasApr;
+      const v3NetApr = profile.apr - costApr;
+      const edgeApr = v3NetApr - state.v2Apr;
+      const v2Profit = state.capital * state.v2Apr / 100;
+      const v3GrossProfit = state.capital * profile.apr / 100;
+      const v3Cost = state.capital * costApr / 100;
+      const v3NetProfit = v3GrossProfit - v3Cost;
+      const requiredApr = state.v2Apr + costApr;
+      const perRebalLossUsd = state.capital * totalRatePerRebal + profile.gas;
+      const maxAnnualRebals = totalRatePerRebal > 0 || profile.gas > 0
+        ? Math.max((profile.apr - state.v2Apr) / ((totalRatePerRebal * 100) + (profile.gas / state.capital * 100)), 0)
+        : Infinity;
+
+      return {
+        apr: profile.apr,
+        rebalsPerDay: profile.rebalsPerDay,
+        annualRebals,
+        lossRatePerRebal,
+        totalRatePerRebal,
+        slippageCostApr,
+        ilCostApr,
+        gasApr,
+        costApr,
+        v3NetApr,
+        edgeApr,
+        v2Profit,
+        v3GrossProfit,
+        v3Cost,
+        v3NetProfit,
+        requiredApr,
+        perRebalLossUsd,
+        maxAnnualRebals
+      };
+    };
+
+    const evaluateAll = (state) => {
+      const v2 = {
+        key: "v2",
+        name: "V2",
+        apr: state.v2Apr,
+        v3NetApr: state.v2Apr,
+        costApr: 0,
+        edgeApr: 0,
+        rebalsPerDay: 0,
+        annualRebals: 0,
+        perRebalLossUsd: 0,
+        v3NetProfit: state.capital * state.v2Apr / 100,
+        v2Profit: state.capital * state.v2Apr / 100
+      };
+      const wide = { key: "wide", name: "V3広め", ...evaluateV3(state.wide, state) };
+      const tight = { key: "tight", name: "V3狭め", ...evaluateV3(state.tight, state) };
+      const ranked = [v2, wide, tight].sort((a, b) => b.v3NetApr - a.v3NetApr);
+      return { v2, wide, tight, ranked };
+    };
+
+    const renderSummary = (state, all) => {
+      const best = all.ranked[0];
+      const runner = all.ranked[1];
+      $("capitalOut").textContent = formatUsd(state.capital);
+      $("v2AprOut").textContent = formatPct(state.v2Apr, 0);
+      $("wideAprOut").textContent = formatPct(state.wide.apr, 0);
+      $("wideRebalsOut").textContent = `${state.wide.rebalsPerDay.toFixed(2)}回/日`;
+      $("wideShareOut").textContent = formatPct(state.wide.rebalanceShare * 100, 0);
+      $("wideSlippageOut").textContent = formatPct(state.wide.slippage * 100, 2);
+      $("wideRangeOut").textContent = formatPct(state.wide.rangePct * 100, 2);
+      $("wideRangeModeOut").textContent = state.wide.rangeMode === "price" ? "価格±%" : "tick対称";
+      $("wideInitialRatioOut").textContent = formatPct(state.wide.initialRatio * 100, 0);
+      $("wideRecenterRatioOut").textContent = formatPct(state.wide.recenterRatio * 100, 0);
+      $("wideIlOut").textContent = formatPct(state.wide.ilPerRebal * 100, 2);
+      $("wideGasOut").textContent = formatUsd(state.wide.gas);
+      $("wideRatioHint").textContent = `下限 ${state.wide.lowerPrice.toFixed(4)} / 上限 ${state.wide.upperPrice.toFixed(4)}。レンジ要求比率: token0 ${formatPct(state.wide.requiredToken0Share * 100, 1)} / token1 ${formatPct((1 - state.wide.requiredToken0Share) * 100, 1)}。初回IL ${formatPct(state.wide.initialIlPerRebal * 100, 2)} / 再投入IL ${formatPct(state.wide.ilPerRebal * 100, 2)}`;
+      $("tightAprOut").textContent = formatPct(state.tight.apr, 0);
+      $("tightRebalsOut").textContent = `${state.tight.rebalsPerDay.toFixed(2)}回/日`;
+      $("tightShareOut").textContent = formatPct(state.tight.rebalanceShare * 100, 0);
+      $("tightSlippageOut").textContent = formatPct(state.tight.slippage * 100, 2);
+      $("tightRangeOut").textContent = formatPct(state.tight.rangePct * 100, 2);
+      $("tightRangeModeOut").textContent = state.tight.rangeMode === "price" ? "価格±%" : "tick対称";
+      $("tightInitialRatioOut").textContent = formatPct(state.tight.initialRatio * 100, 0);
+      $("tightRecenterRatioOut").textContent = formatPct(state.tight.recenterRatio * 100, 0);
+      $("tightIlOut").textContent = formatPct(state.tight.ilPerRebal * 100, 2);
+      $("tightGasOut").textContent = formatUsd(state.tight.gas);
+      $("tightRatioHint").textContent = `下限 ${state.tight.lowerPrice.toFixed(4)} / 上限 ${state.tight.upperPrice.toFixed(4)}。レンジ要求比率: token0 ${formatPct(state.tight.requiredToken0Share * 100, 1)} / token1 ${formatPct((1 - state.tight.requiredToken0Share) * 100, 1)}。初回IL ${formatPct(state.tight.initialIlPerRebal * 100, 2)} / 再投入IL ${formatPct(state.tight.ilPerRebal * 100, 2)}`;
+      $("sensitivityBaseOut").textContent = state.sensitivityBase === "wide" ? "V3広め" : "V3狭め";
+
+      const bestEdge = best.v3NetApr - state.v2Apr;
+      $("decision").textContent = `${best.name}優位`;
+      $("decision").className = best.key === "v2" ? "info" : "good";
+      $("decisionDetail").textContent = `${runner.name}との差は${formatPct(best.v3NetApr - runner.v3NetApr, 1)}です。`;
+
+      $("v3NetApr").textContent = formatPct(best.v3NetApr, 1);
+      $("v3NetApr").className = best.key === "v2" ? "info" : "good";
+      $("v3CostApr").textContent = `最優位: ${best.name}`;
+      $("edgeApr").textContent = `${bestEdge >= 0 ? "+" : ""}${formatPct(bestEdge, 1)}`;
+      $("edgeApr").className = bestEdge >= 0 ? "good" : "bad";
+      $("edgeUsd").textContent = `V2比 ${formatUsd(state.capital * bestEdge / 100)}`;
+      $("breakDiffUsdHead").textContent = `元本${formatUsd(state.capital)}換算差額`;
+
+      const base = state[state.sensitivityBase];
+      const baseResult = state.sensitivityBase === "wide" ? all.wide : all.tight;
+      $("requiredApr").textContent = formatPct(baseResult.requiredApr, 1);
+      $("maxRebals").textContent = Number.isFinite(baseResult.maxAnnualRebals)
+        ? `${state.sensitivityBase === "wide" ? "広め" : "狭め"} 最大 ${(baseResult.maxAnnualRebals / 365).toFixed(2)}回/日`
+        : "最大頻度 制限なし";
+
+      $("annualRebals").textContent = `${all.wide.annualRebals.toFixed(1)} / ${all.tight.annualRebals.toFixed(1)}回`;
+      $("lossPerRebal").textContent = `${formatUsd(all.wide.perRebalLossUsd)} / ${formatUsd(all.tight.perRebalLossUsd)}`;
+      $("wideNetProfit").textContent = formatUsd(all.wide.v3NetProfit);
+      $("wideNetProfit").className = all.wide.edgeApr >= 0 ? "good" : "bad";
+      $("wideNetProfitLabel").textContent = `V3広め 年間純利益 / 元本 ${formatUsd(state.capital)}`;
+      $("wideNetAprText").textContent = `元本 ${formatUsd(state.capital)} × 実質APR ${formatPct(all.wide.v3NetApr, 1)}`;
+      $("tightNetProfit").textContent = formatUsd(all.tight.v3NetProfit);
+      $("tightNetProfit").className = all.tight.edgeApr >= 0 ? "good" : "bad";
+      $("tightNetProfitLabel").textContent = `V3狭め 年間純利益 / 元本 ${formatUsd(state.capital)}`;
+      $("tightNetAprText").textContent = `元本 ${formatUsd(state.capital)} × 実質APR ${formatPct(all.tight.v3NetApr, 1)}`;
+    };
+
+    const renderScenarios = (state, all) => {
+      $("scenarioCards").innerHTML = [all.v2, all.wide, all.tight].map((item) => {
+        const edge = item.v3NetApr - state.v2Apr;
+        const statusClass = edge > 0 ? "good" : edge < 0 ? "bad" : "info";
+        const status = edge > 0 ? "V2より有利" : edge < 0 ? "V2より不利" : "基準";
+        return `
+          <article class="scenario">
+            <small>${status}</small>
+            <h3>${item.name}</h3>
+            <strong class="${statusClass}">${formatPct(item.v3NetApr, 1)}</strong>
+            <dl>
+              <dt>表示APR</dt><dd>${formatPct(item.apr, 1)}</dd>
+              <dt>頻度</dt><dd>${item.rebalsPerDay.toFixed(2)}回/日</dd>
+              <dt>片側化IL/回</dt><dd>${formatPct((item.ilPerRebal || 0) * 100, 2)}</dd>
+              <dt>年間コスト</dt><dd>${formatPct(item.costApr || 0, 1)}</dd>
+              <dt>年間利益</dt><dd>${formatUsd(item.v3NetProfit)}</dd>
+              <dt>計算元本</dt><dd>${formatUsd(state.capital)}</dd>
+            </dl>
+          </article>
+        `;
+      }).join("");
+    };
+
+    const renderBreakTable = (state) => {
+      const base = state[state.sensitivityBase];
+      const rows = [
+        ["なし", 0],
+        ["30日に1回", 1 / 30],
+        ["14日に1回", 1 / 14],
+        ["7日に1回", 1 / 7],
+        ["5日に1回", 1 / 5],
+        ["3日に1回", 1 / 3],
+        ["1日に1回", 1],
+        ["1日2回", 2],
+        ["1日4回", 4],
+        ["1日8回", 8]
+      ];
+
+      $("breakTable").innerHTML = rows.map(([label, rebalsPerDay]) => {
+        const result = evaluateV3({ ...base, rebalsPerDay }, state);
+        const wideDiff = state.wide.apr - result.requiredApr;
+        const tightDiff = state.tight.apr - result.requiredApr;
+        const diffUsd = state.capital * Math.max(wideDiff, tightDiff) / 100;
+        const wideCls = wideDiff >= 0 ? "good" : "bad";
+        const tightCls = tightDiff >= 0 ? "good" : "bad";
+        return `
+          <tr>
+            <td>${label}</td>
+            <td>${result.annualRebals.toFixed(1)}</td>
+            <td>${formatPct(result.costApr, 1)}</td>
+            <td>${formatPct(result.requiredApr, 1)}</td>
+            <td class="${wideCls}">${wideDiff >= 0 ? "+" : ""}${formatPct(wideDiff, 1)}</td>
+            <td class="${tightCls}">${tightDiff >= 0 ? "+" : ""}${formatPct(tightDiff, 1)}</td>
+            <td class="${Math.max(wideDiff, tightDiff) >= 0 ? "good" : "bad"}">${formatUsd(diffUsd)}</td>
+          </tr>
+        `;
+      }).join("");
+    };
+
+    const drawCurve = (state) => {
+      const canvas = $("curve");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "#0f1412";
+      ctx.fillRect(0, 0, w, h);
+
+      const pad = { l: 62, r: 24, t: 24, b: 44 };
+      const maxX = 8;
+      const wideSamples = Array.from({ length: 161 }, (_, i) => {
+        const x = i / 20;
+        const y = evaluateV3({ ...state.wide, rebalsPerDay: x }, state).v3NetApr;
+        return { x, y };
+      });
+      const tightSamples = Array.from({ length: 161 }, (_, i) => {
+        const x = i / 20;
+        const y = evaluateV3({ ...state.tight, rebalsPerDay: x }, state).v3NetApr;
+        return { x, y };
+      });
+      const allY = [...wideSamples, ...tightSamples].map((p) => p.y);
+      const minY = 0;
+      const maxDataY = Math.max(1, state.v2Apr, ...allY);
+      const maxY = Math.ceil((maxDataY + Math.max(25, maxDataY * 0.12)) / 50) * 50;
+      const sx = (x) => pad.l + (x / maxX) * (w - pad.l - pad.r);
+      const sy = (y) => {
+        const clampedY = clamp(y, minY, maxY);
+        return pad.t + (1 - (clampedY - minY) / (maxY - minY)) * (h - pad.t - pad.b);
+      };
+
+      ctx.strokeStyle = "#334039";
+      ctx.lineWidth = 1;
+      ctx.font = "12px Verdana";
+      ctx.fillStyle = "#aab4a8";
+      for (let x = 0; x <= maxX; x += 1) {
+        ctx.beginPath();
+        ctx.moveTo(sx(x), pad.t);
+        ctx.lineTo(sx(x), h - pad.b);
+        ctx.stroke();
+        ctx.fillText(String(x), sx(x) - 4, h - 18);
+      }
+      for (let i = 0; i <= 5; i += 1) {
+        const y = minY + (maxY - minY) * i / 5;
+        ctx.beginPath();
+        ctx.moveTo(pad.l, sy(y));
+        ctx.lineTo(w - pad.r, sy(y));
+        ctx.stroke();
+        ctx.fillText(`${Math.round(y)}%`, 10, sy(y) + 4);
+      }
+
+      ctx.setLineDash([7, 6]);
+      ctx.strokeStyle = "#f0c35e";
+      ctx.beginPath();
+      ctx.moveTo(pad.l, sy(state.v2Apr));
+      ctx.lineTo(w - pad.r, sy(state.v2Apr));
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#f0c35e";
+      ctx.fillText(`V2 ${formatPct(state.v2Apr, 0)}`, w - 92, sy(state.v2Apr) - 8);
+
+      const drawLine = (samples, color) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        samples.forEach((point, index) => {
+          if (index === 0) ctx.moveTo(sx(point.x), sy(point.y));
+          else ctx.lineTo(sx(point.x), sy(point.y));
+        });
+        ctx.stroke();
+      };
+      drawLine(wideSamples, "#7fc7dd");
+      drawLine(tightSamples, "#70d89e");
+
+      const wideCurrent = evaluateV3(state.wide, state);
+      const tightCurrent = evaluateV3(state.tight, state);
+      [[state.wide.rebalsPerDay, wideCurrent.v3NetApr, "#7fc7dd"], [state.tight.rebalsPerDay, tightCurrent.v3NetApr, "#70d89e"]].forEach(([x, y, color]) => {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(sx(Math.min(x, maxX)), sy(y), 6, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.fillStyle = "#aab4a8";
+      ctx.fillText("rebals/day", w / 2 - 28, h - 5);
+    };
+
+    const renderHeatmap = (state) => {
+      const base = state[state.sensitivityBase];
+      const aprs = [50, 100, 160, 250, 500, 800, 1200, 1700];
+      const freqs = [0, .2, .5, 1, 2, 4, 8];
+      const header = `<div class="heat-row"><span>回/日</span>${aprs.map((apr) => `<span>${apr}%</span>`).join("")}</div>`;
+      const rows = freqs.map((freq) => {
+        const cells = aprs.map((apr) => {
+          const edge = evaluateV3({ ...base, apr, rebalsPerDay: freq }, state).edgeApr;
+          const intensity = Math.min(Math.abs(edge) / 300, 1);
+          const color = edge >= 0
+            ? `rgba(112, 216, 158, ${0.18 + intensity * 0.72})`
+            : `rgba(239, 123, 115, ${0.18 + intensity * 0.72})`;
+          return `<div class="heat-cell" style="background:${color}">${edge >= 0 ? "+" : ""}${Math.round(edge)}</div>`;
+        }).join("");
+        return `<div class="heat-row"><span>${freq}</span>${cells}</div>`;
+      }).join("");
+      $("heatmap").innerHTML = header + rows;
+    };
+
+    const render = () => {
+      const state = readState();
+      const all = evaluateAll(state);
+      renderSummary(state, all);
+      renderScenarios(state, all);
+      renderBreakTable(state);
+      drawCurve(state);
+      renderHeatmap(state);
+    };
+
+    Object.values(inputs).forEach((input) => {
+      input.addEventListener("input", render);
+      input.addEventListener("change", render);
+    });
+
+    document.querySelectorAll(".gear-toggle").forEach((button) => {
+      button.addEventListener("click", () => {
+        const panel = $(button.getAttribute("aria-controls"));
+        const expanded = button.getAttribute("aria-expanded") === "true";
+        button.setAttribute("aria-expanded", String(!expanded));
+        panel.hidden = expanded;
+      });
+    });
+
+    $("reset").addEventListener("click", () => {
+      inputs.capital.value = 10000;
+      inputs.v2Apr.value = 160;
+      inputs.wideApr.value = 100;
+      inputs.wideRebalsPerDay.value = 0.2;
+      inputs.wideShare.value = 50;
+      inputs.wideSlippage.value = 1;
+      inputs.wideRange.value = 15;
+      inputs.wideRangeMode.value = "tick";
+      inputs.wideInitialRatio.value = 50;
+      inputs.wideRecenterRatio.value = 50;
+      inputs.wideExitDirection.value = "worst";
+      inputs.wideGas.value = 0;
+      inputs.tightApr.value = 1700;
+      inputs.tightRebalsPerDay.value = 2;
+      inputs.tightShare.value = 50;
+      inputs.tightSlippage.value = 1;
+      inputs.tightRange.value = 0.01;
+      inputs.tightRangeMode.value = "tick";
+      inputs.tightInitialRatio.value = 50;
+      inputs.tightRecenterRatio.value = 50;
+      inputs.tightExitDirection.value = "worst";
+      inputs.tightGas.value = 0;
+      inputs.sensitivityBase.value = "tight";
+      document.querySelectorAll(".gear-toggle").forEach((button) => {
+        button.setAttribute("aria-expanded", "false");
+        $(button.getAttribute("aria-controls")).hidden = true;
+      });
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
