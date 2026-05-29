@@ -734,8 +734,8 @@
           <section class="strategy-input" aria-label="V2 input">
             <h3>V2 <small>リバランスなし</small></h3>
             <label>
-              <span>APR <b id="v2AprOut">160%</b></span>
-              <input id="v2Apr" type="range" min="0" max="500" step="1" value="160">
+              <span>APR <b id="v2AprOut">80%</b></span>
+              <input id="v2Apr" type="range" min="0" max="500" step="1" value="80">
             </label>
           </section>
 
@@ -811,20 +811,20 @@
             </label>
             <div class="mini-grid">
               <label>
-                <span>頻度 <b id="tightRebalsOut">2.00回/日</b></span>
-                <input id="tightRebalsPerDay" type="number" min="0" max="24" step="0.01" value="2">
+                <span>頻度 <b id="tightRebalsOut">4.00回/日</b></span>
+                <input id="tightRebalsPerDay" type="number" min="0" max="24" step="0.01" value="4">
               </label>
               <label>
                 <span>対象比率 <b id="tightShareOut">50%</b></span>
                 <input id="tightShare" type="number" min="0" max="100" step="1" value="50">
               </label>
               <label>
-                <span>スリッページ <b id="tightSlippageOut">1.00%</b></span>
-                <input id="tightSlippage" type="number" min="0" max="50" step="0.01" value="1">
+                <span>スリッページ <b id="tightSlippageOut">0.50%</b></span>
+                <input id="tightSlippage" type="number" min="0" max="50" step="0.01" value="0.5">
               </label>
               <label>
-                <span>レンジ幅 <b id="tightRangeOut">0.01%</b></span>
-                <input id="tightRange" type="number" min="0.01" max="99" step="0.01" value="0.01">
+                <span>レンジ幅 <b id="tightRangeOut">1.00%</b></span>
+                <input id="tightRange" type="number" min="0.01" max="99" step="0.01" value="1">
               </label>
               <label>
                 <span>レンジ方式 <b id="tightRangeModeOut">tick対称</b></span>
@@ -834,8 +834,8 @@
                 </select>
               </label>
               <label>
-                <span>ガス/回 <b id="tightGasOut">$0.00</b></span>
-                <input id="tightGas" type="number" min="0" step="0.1" value="0">
+                <span>ガス/回 <b id="tightGasOut">$0.01</b></span>
+                <input id="tightGas" type="number" min="0" step="0.01" value="0.01">
               </label>
             </div>
             <div class="advanced-settings" id="tightAdvanced" hidden>
@@ -955,7 +955,7 @@
             <li>初回LP比率は初回サイクルのHODL比較、再投入LP比率は年間化する通常サイクルのHODL比較に使います。画面の年間APR控除は再投入LP比率を使います。</li>
             <li>V3のAPRが観測時点の瞬間値なら、リバランス頻度よりも「そのAPRが何時間維持されるか」の影響が大きくなります。</li>
             <li>V3はレンジ外滞在、片側化、IL、MEV、約定失敗、手数料再投資の有無を別途控除すべきです。</li>
-            <li>V2の160% APRも出来高・報酬排出・TVL増加で低下する可能性があるため、同じ期間の実現APRで比較してください。</li>
+            <li>V2の80% APRも出来高・報酬排出・TVL増加で低下する可能性があるため、同じ期間の実現APRで比較してください。</li>
           </ul>
         </section>
       </section>
@@ -1341,7 +1341,7 @@
 
     const renderHeatmap = (state) => {
       const base = state[state.sensitivityBase];
-      const aprs = [50, 100, 160, 250, 500, 800, 1200, 1700];
+      const aprs = [50, 80, 100, 160, 250, 500, 1200, 1700];
       const freqs = [0, .2, .5, 1, 2, 4, 8];
       const header = `<div class="heat-row"><span>回/日</span>${aprs.map((apr) => `<span>${apr}%</span>`).join("")}</div>`;
       const rows = freqs.map((freq) => {
@@ -1384,7 +1384,7 @@
 
     $("reset").addEventListener("click", () => {
       inputs.capital.value = 10000;
-      inputs.v2Apr.value = 160;
+      inputs.v2Apr.value = 80;
       inputs.wideApr.value = 100;
       inputs.wideRebalsPerDay.value = 0.2;
       inputs.wideShare.value = 50;
@@ -1396,15 +1396,15 @@
       inputs.wideExitDirection.value = "worst";
       inputs.wideGas.value = 0;
       inputs.tightApr.value = 1700;
-      inputs.tightRebalsPerDay.value = 2;
+      inputs.tightRebalsPerDay.value = 4;
       inputs.tightShare.value = 50;
-      inputs.tightSlippage.value = 1;
-      inputs.tightRange.value = 0.01;
+      inputs.tightSlippage.value = 0.5;
+      inputs.tightRange.value = 1;
       inputs.tightRangeMode.value = "tick";
       inputs.tightInitialRatio.value = 50;
       inputs.tightRecenterRatio.value = 50;
       inputs.tightExitDirection.value = "worst";
-      inputs.tightGas.value = 0;
+      inputs.tightGas.value = 0.01;
       inputs.sensitivityBase.value = "tight";
       document.querySelectorAll(".gear-toggle").forEach((button) => {
         button.setAttribute("aria-expanded", "false");
