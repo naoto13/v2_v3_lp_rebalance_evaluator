@@ -785,6 +785,10 @@
               <span>APR <b id="v2AprOut">80%</b></span>
               <input id="v2Apr" type="range" min="0" max="500" step="1" value="80">
             </label>
+            <label>
+              <span>参考値動き <b id="v2MoveOut">10.00%</b></span>
+              <input id="v2Move" type="number" min="0" max="99" step="0.1" value="10">
+            </label>
           </section>
 
           <section class="strategy-input" aria-label="V3 wide input">
@@ -942,9 +946,9 @@
             <em>広め / 狭め</em>
           </div>
           <div class="metric">
-            <small>1回あたり損失</small>
-            <strong id="lossPerRebal">-</strong>
-            <em>広め / 狭め</em>
+            <small>V2 参考IL</small>
+            <strong id="v2Il">-</strong>
+            <em id="v2IlText">値動き入力から算出</em>
           </div>
           <div class="metric">
             <small id="wideNetProfitLabel"><span class="strategy-name strategy-wide">V3広め</span> 年間純利益</small>
@@ -1021,6 +1025,7 @@
             <li>初回LP比率は初回サイクルのHODL比較、再投入LP比率は年間化する通常サイクルのHODL比較に使います。画面の年間APR控除は再投入LP比率を使います。</li>
             <li>V3のAPRが観測時点の瞬間値なら、リバランス頻度よりも「そのAPRが何時間維持されるか」の影響が大きくなります。</li>
             <li>V3はレンジ外滞在、片側化、IL、MEV、約定失敗、手数料再投資の有無を別途控除すべきです。</li>
+            <li>V2の参考ILは、50:50 AMMで入力した値動きまで到達して退出する場合の目安です。比較上はV2 APRからこの参考ILを控除しますが、保有期間と退出価格はユーザー依存です。</li>
             <li>V2の80% APRも出来高・報酬排出・TVL増加で低下する可能性があるため、同じ期間の実現APRで比較してください。</li>
           </ul>
         </section>
@@ -1033,6 +1038,7 @@
     const inputs = {
       capital: $("capital"),
       v2Apr: $("v2Apr"),
+      v2Move: $("v2Move"),
       wideEnabled: $("wideEnabled"),
       wideApr: $("wideApr"),
       wideRebalsPerDay: $("wideRebalsPerDay"),
@@ -1073,6 +1079,12 @@
 
     const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
     const strategyLabel = (key, name) => `<span class="strategy-name strategy-${key}">${name}</span>`;
+
+    const v2ImpermanentLoss = (movePct) => {
+      const ratioUp = 1 + clamp(movePct, 0, 0.99);
+      const il = 1 - (2 * Math.sqrt(ratioUp)) / (1 + ratioUp);
+      return Math.max(il, 0);
+    };
 
     const readRebalsPerDay = (prefix) => {
       const value = Math.max(Number(inputs[`${prefix}RebalsPerDay`].value) || 0, 0);
@@ -1160,6 +1172,8 @@
       return {
         capital,
         v2Apr: Number(inputs.v2Apr.value),
+        v2MovePct: clamp((Number(inputs.v2Move.value) || 0) / 100, 0, 0.99),
+        v2Il: v2ImpermanentLoss((Number(inputs.v2Move.value) || 0) / 100),
         curveMaxX: clamp(Number(inputs.curveMaxX.value) || 4, 0.05, 8),
         wide: readProfile("wide"),
         tight: readProfile("tight"),
@@ -1171,20 +1185,21 @@
       const annualRebals = profile.rebalsPerDay * 365;
       const lossRatePerRebal = profile.rebalanceShare * profile.slippage;
       const totalRatePerRebal = lossRatePerRebal + profile.ilPerRebal;
+      const v2NetApr = state.v2Apr - state.v2Il * 100;
       const slippageCostApr = annualRebals * lossRatePerRebal * 100;
       const ilCostApr = annualRebals * profile.ilPerRebal * 100;
       const gasApr = annualRebals * profile.gas / state.capital * 100;
       const costApr = slippageCostApr + ilCostApr + gasApr;
       const v3NetApr = profile.apr - costApr;
-      const edgeApr = v3NetApr - state.v2Apr;
-      const v2Profit = state.capital * state.v2Apr / 100;
+      const edgeApr = v3NetApr - v2NetApr;
+      const v2Profit = state.capital * v2NetApr / 100;
       const v3GrossProfit = state.capital * profile.apr / 100;
       const v3Cost = state.capital * costApr / 100;
       const v3NetProfit = v3GrossProfit - v3Cost;
-      const requiredApr = state.v2Apr + costApr;
+      const requiredApr = v2NetApr + costApr;
       const perRebalLossUsd = state.capital * totalRatePerRebal + profile.gas;
       const maxAnnualRebals = totalRatePerRebal > 0 || profile.gas > 0
-        ? Math.max((profile.apr - state.v2Apr) / ((totalRatePerRebal * 100) + (profile.gas / state.capital * 100)), 0)
+        ? Math.max((profile.apr - v2NetApr) / ((totalRatePerRebal * 100) + (profile.gas / state.capital * 100)), 0)
         : Infinity;
 
       return {
@@ -1219,14 +1234,15 @@
         key: "v2",
         name: "V2",
         apr: state.v2Apr,
-        v3NetApr: state.v2Apr,
+        v3NetApr: state.v2Apr - state.v2Il * 100,
         costApr: 0,
         edgeApr: 0,
+        v2Il: state.v2Il,
         rebalsPerDay: 0,
         annualRebals: 0,
         perRebalLossUsd: 0,
-        v3NetProfit: state.capital * state.v2Apr / 100,
-        v2Profit: state.capital * state.v2Apr / 100
+        v3NetProfit: state.capital * (state.v2Apr - state.v2Il * 100) / 100,
+        v2Profit: state.capital * (state.v2Apr - state.v2Il * 100) / 100
       };
       const wide = { key: "wide", name: "V3広め", ...evaluateV3(state.wide, state) };
       const tight = { key: "tight", name: "V3狭め", ...evaluateV3(state.tight, state) };
@@ -1261,6 +1277,9 @@
         ? `${formatFrequencyAxis(state.curveMaxX)} (${state.curveMaxX.toFixed(2)}回/日)`
         : `${state.curveMaxX.toFixed(2)}回/日`;
       $("v2AprOut").textContent = formatPct(state.v2Apr, 0);
+      $("v2MoveOut").textContent = formatPct(state.v2MovePct * 100, 2);
+      $("v2Il").textContent = formatPct(state.v2Il * 100, 3);
+      $("v2IlText").textContent = `${formatPct(state.v2MovePct * 100, 2)}値動きでの50:50 AMM参考値。V2 APRから控除済み`;
       $("wideAprOut").textContent = formatPct(state.wide.apr, 0);
       $("wideRebalsOut").textContent = formatFrequency(state.wide);
       $("wideShareOut").textContent = formatPct(state.wide.rebalanceShare * 100, 0);
@@ -1287,7 +1306,7 @@
         ? strategyLabel("wide", "V3広め")
         : strategyLabel("tight", "V3狭め");
 
-      const bestEdge = best.v3NetApr - state.v2Apr;
+      const bestEdge = best.v3NetApr - all.v2.v3NetApr;
       $("decision").innerHTML = `${strategyLabel(best.key, best.name)}優位`;
       $("decision").className = best.key === "v2" ? "info" : "good";
       $("decisionDetail").innerHTML = runner
@@ -1310,7 +1329,6 @@
         : "最大頻度 制限なし";
 
       $("annualRebals").textContent = `${all.wide.enabled ? all.wide.annualRebals.toFixed(1) : "非表示"} / ${all.tight.enabled ? all.tight.annualRebals.toFixed(1) : "非表示"}回`;
-      $("lossPerRebal").textContent = `${all.wide.enabled ? formatUsd(all.wide.perRebalLossUsd) : "非表示"} / ${all.tight.enabled ? formatUsd(all.tight.perRebalLossUsd) : "非表示"}`;
       $("wideLegend").hidden = !all.wide.enabled;
       $("tightLegend").hidden = !all.tight.enabled;
       $("wideNetProfit").textContent = all.wide.enabled ? formatUsd(all.wide.v3NetProfit) : "非表示";
@@ -1325,7 +1343,7 @@
 
     const renderScenarios = (state, all) => {
       $("scenarioCards").innerHTML = [all.v2, ...(all.wide.enabled ? [all.wide] : []), ...(all.tight.enabled ? [all.tight] : [])].map((item) => {
-        const edge = item.v3NetApr - state.v2Apr;
+        const edge = item.v3NetApr - all.v2.v3NetApr;
         const statusClass = item.key === "v2" ? "neutral-value" : edge > 0 ? "good" : edge < 0 ? "bad" : "info";
         const status = edge > 0 ? "V2より有利" : edge < 0 ? "V2より不利" : "基準";
         return `
@@ -1336,7 +1354,7 @@
             <dl>
               <dt>表示APR</dt><dd>${formatPct(item.apr, 1)}</dd>
               <dt>頻度</dt><dd>${item.key === "v2" ? "なし" : formatFrequency(item)}</dd>
-              <dt>片側化IL/回</dt><dd>${formatPct((item.ilPerRebal || 0) * 100, 2)}</dd>
+              <dt>${item.key === "v2" ? "参考IL" : "片側化IL/回"}</dt><dd>${item.key === "v2" ? formatPct((item.v2Il || 0) * 100, 3) : formatPct((item.ilPerRebal || 0) * 100, 2)}</dd>
               <dt>年間コスト</dt><dd>${formatPct(item.costApr || 0, 1)}</dd>
               <dt>年間利益</dt><dd>${formatUsd(item.v3NetProfit)}</dd>
               <dt>計算元本</dt><dd>${formatUsd(state.capital)}</dd>
@@ -1410,7 +1428,8 @@
       }) : [];
       const allY = [...wideSamples, ...tightSamples].map((p) => p.y);
       const minY = 0;
-      const maxDataY = Math.max(1, state.v2Apr, ...allY);
+      const v2NetApr = state.v2Apr - state.v2Il * 100;
+      const maxDataY = Math.max(1, v2NetApr, ...allY);
       const maxY = Math.ceil((maxDataY + Math.max(25, maxDataY * 0.12)) / 50) * 50;
       const sx = (x) => pad.l + (x / maxX) * (w - pad.l - pad.r);
       const sy = (y) => {
@@ -1444,12 +1463,12 @@
       ctx.setLineDash([7, 6]);
       ctx.strokeStyle = "#f0c35e";
       ctx.beginPath();
-      ctx.moveTo(pad.l, sy(state.v2Apr));
-      ctx.lineTo(w - pad.r, sy(state.v2Apr));
+      ctx.moveTo(pad.l, sy(v2NetApr));
+      ctx.lineTo(w - pad.r, sy(v2NetApr));
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = "#f0c35e";
-      ctx.fillText(`V2 ${formatPct(state.v2Apr, 0)}`, w - 92, sy(state.v2Apr) - 8);
+      ctx.fillText(`V2 ${formatPct(v2NetApr, 1)}`, w - 104, sy(v2NetApr) - 8);
 
       const drawLine = (samples, color) => {
         ctx.strokeStyle = color;
@@ -1526,6 +1545,7 @@
     $("reset").addEventListener("click", () => {
       inputs.capital.value = 10000;
       inputs.v2Apr.value = 80;
+      inputs.v2Move.value = 10;
       inputs.wideEnabled.checked = true;
       inputs.wideApr.value = 100;
       inputs.wideRebalsPerDay.value = 0.2;
