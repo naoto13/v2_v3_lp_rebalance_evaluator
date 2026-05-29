@@ -190,6 +190,30 @@
       min-width: 0;
     }
 
+    .header-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex: 0 0 auto;
+    }
+
+    .visibility-toggle {
+      display: inline-flex;
+      grid-template-columns: none;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 12px;
+      cursor: pointer;
+      min-width: auto;
+    }
+
+    .visibility-toggle input {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--steel);
+    }
+
     .strategy-input h3 small {
       color: var(--muted);
       font-size: 11px;
@@ -230,6 +254,12 @@
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 11px;
+    }
+
+    .frequency-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 104px;
+      gap: 7px;
     }
 
     .advanced-settings {
@@ -353,6 +383,13 @@
       padding: 10px 14px 0;
       color: var(--muted);
       font-size: 12px;
+    }
+
+    .chart-controls {
+      display: grid;
+      grid-template-columns: minmax(180px, 260px);
+      gap: 8px;
+      padding: 10px 14px 0;
     }
 
     .legend-dot {
@@ -753,7 +790,10 @@
           <section class="strategy-input" aria-label="V3 wide input">
             <h3>
               <span><span class="strategy-name strategy-wide">V3広め</span> <small>例: 上下15%</small></span>
-              <button class="gear-toggle" type="button" aria-expanded="false" aria-controls="wideAdvanced" title="詳細設定">⚙</button>
+              <span class="header-actions">
+                <label class="visibility-toggle"><input id="wideEnabled" type="checkbox" checked>表示</label>
+                <button class="gear-toggle" type="button" aria-expanded="false" aria-controls="wideAdvanced" title="詳細設定">⚙</button>
+              </span>
             </h3>
             <label>
               <span>表示APR <b id="wideAprOut">100%</b></span>
@@ -762,7 +802,13 @@
             <div class="mini-grid">
               <label>
                 <span>頻度 <b id="wideRebalsOut">0.20回/日</b></span>
-                <input id="wideRebalsPerDay" type="number" min="0" max="24" step="0.01" value="0.2">
+                <div class="frequency-row">
+                  <input id="wideRebalsPerDay" type="number" min="0" max="365" step="0.01" value="0.2">
+                  <select id="wideFrequencyMode">
+                    <option value="perDay" selected>回/日</option>
+                    <option value="days">日に1回</option>
+                  </select>
+                </div>
               </label>
               <label>
                 <span>対象比率 <b id="wideShareOut">50%</b></span>
@@ -784,8 +830,8 @@
                 </select>
               </label>
               <label>
-                <span>ガス/回 <b id="wideGasOut">$0.00</b></span>
-                <input id="wideGas" type="number" min="0" step="0.1" value="0">
+                <span>ガス/回 <b id="wideGasOut">$0.01</b></span>
+                <input id="wideGas" type="number" min="0" step="0.01" value="0.01">
               </label>
             </div>
             <div class="advanced-settings" id="wideAdvanced" hidden>
@@ -814,7 +860,10 @@
           <section class="strategy-input" aria-label="V3 tight input">
             <h3>
               <span><span class="strategy-name strategy-tight">V3狭め</span> <small>例: 1tick</small></span>
-              <button class="gear-toggle" type="button" aria-expanded="false" aria-controls="tightAdvanced" title="詳細設定">⚙</button>
+              <span class="header-actions">
+                <label class="visibility-toggle"><input id="tightEnabled" type="checkbox" checked>表示</label>
+                <button class="gear-toggle" type="button" aria-expanded="false" aria-controls="tightAdvanced" title="詳細設定">⚙</button>
+              </span>
             </h3>
             <label>
               <span>表示APR <b id="tightAprOut">1700%</b></span>
@@ -941,9 +990,15 @@
               <p>横軸はリバランス回数/日、縦軸は実質APR。広め/狭めそれぞれのコスト条件で描画します。</p>
             </div>
             <div class="curve-legend">
-              <span class="legend-dot legend-wide"><span class="strategy-name strategy-wide">V3広め</span></span>
-              <span class="legend-dot"><span class="strategy-name strategy-tight">V3狭め</span></span>
+              <span class="legend-dot legend-wide" id="wideLegend"><span class="strategy-name strategy-wide">V3広め</span></span>
+              <span class="legend-dot" id="tightLegend"><span class="strategy-name strategy-tight">V3狭め</span></span>
               <span class="legend-dot legend-v2"><span class="strategy-name strategy-v2">V2</span></span>
+            </div>
+            <div class="chart-controls">
+              <label>
+                <span>X軸最大 <b id="curveMaxXOut">4.00回/日</b></span>
+                <input id="curveMaxX" type="range" min="0.05" max="8" step="0.05" value="4">
+              </label>
             </div>
             <canvas id="curve" width="980" height="360" aria-label="V3実質APRカーブ"></canvas>
           </section>
@@ -978,8 +1033,10 @@
     const inputs = {
       capital: $("capital"),
       v2Apr: $("v2Apr"),
+      wideEnabled: $("wideEnabled"),
       wideApr: $("wideApr"),
       wideRebalsPerDay: $("wideRebalsPerDay"),
+      wideFrequencyMode: $("wideFrequencyMode"),
       wideShare: $("wideShare"),
       wideSlippage: $("wideSlippage"),
       wideRange: $("wideRange"),
@@ -988,6 +1045,7 @@
       wideInitialRatio: $("wideInitialRatio"),
       wideRecenterRatio: $("wideRecenterRatio"),
       wideExitDirection: $("wideExitDirection"),
+      tightEnabled: $("tightEnabled"),
       tightApr: $("tightApr"),
       tightRebalsPerDay: $("tightRebalsPerDay"),
       tightShare: $("tightShare"),
@@ -998,7 +1056,8 @@
       tightInitialRatio: $("tightInitialRatio"),
       tightRecenterRatio: $("tightRecenterRatio"),
       tightExitDirection: $("tightExitDirection"),
-      sensitivityBase: $("sensitivityBase")
+      sensitivityBase: $("sensitivityBase"),
+      curveMaxX: $("curveMaxX")
     };
 
     const formatUsd = (value) => {
@@ -1014,6 +1073,25 @@
 
     const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
     const strategyLabel = (key, name) => `<span class="strategy-name strategy-${key}">${name}</span>`;
+
+    const readRebalsPerDay = (prefix) => {
+      const value = Math.max(Number(inputs[`${prefix}RebalsPerDay`].value) || 0, 0);
+      const mode = inputs[`${prefix}FrequencyMode`]?.value || "perDay";
+      return mode === "days" ? (value > 0 ? 1 / value : 0) : value;
+    };
+
+    const formatFrequency = (profile) => {
+      if (profile.frequencyMode === "days") {
+        return `${profile.frequencyValue.toFixed(2)}日に1回`;
+      }
+      return `${profile.rebalsPerDay.toFixed(2)}回/日`;
+    };
+
+    const formatFrequencyAxis = (value) => {
+      if (value === 0) return "0";
+      if (value < 1) return `${(1 / value).toFixed(value < 0.15 ? 0 : 1)}日に1回`;
+      return `${value.toFixed(value < 2 ? 1 : 0)}`;
+    };
 
     const v3RangeStats = (rangePct, rangeMode) => {
       const width = clamp(rangePct, 0.0001, 0.99);
@@ -1053,9 +1131,14 @@
       const initialRatio = clamp((Number(inputs[`${prefix}InitialRatio`].value) || 0) / 100, 0, 1);
       const recenterRatio = clamp((Number(inputs[`${prefix}RecenterRatio`].value) || 0) / 100, 0, 1);
       const exitDirection = inputs[`${prefix}ExitDirection`].value;
+      const frequencyValue = Math.max(Number(inputs[`${prefix}RebalsPerDay`].value) || 0, 0);
+      const frequencyMode = inputs[`${prefix}FrequencyMode`]?.value || "perDay";
       return {
+        enabled: inputs[`${prefix}Enabled`]?.checked ?? true,
         apr: Number(inputs[`${prefix}Apr`].value),
-        rebalsPerDay: Math.max(Number(inputs[`${prefix}RebalsPerDay`].value) || 0, 0),
+        frequencyValue,
+        frequencyMode,
+        rebalsPerDay: readRebalsPerDay(prefix),
         rebalanceShare: clamp((Number(inputs[`${prefix}Share`].value) || 0) / 100, 0, 1),
         slippage: Math.max((Number(inputs[`${prefix}Slippage`].value) || 0) / 100, 0),
         rangePct,
@@ -1077,6 +1160,7 @@
       return {
         capital,
         v2Apr: Number(inputs.v2Apr.value),
+        curveMaxX: clamp(Number(inputs.curveMaxX.value) || 4, 0.05, 8),
         wide: readProfile("wide"),
         tight: readProfile("tight"),
         sensitivityBase: inputs.sensitivityBase.value
@@ -1104,7 +1188,10 @@
         : Infinity;
 
       return {
+        enabled: profile.enabled,
         apr: profile.apr,
+        frequencyValue: profile.frequencyValue,
+        frequencyMode: profile.frequencyMode,
         rebalsPerDay: profile.rebalsPerDay,
         annualRebals,
         lossRatePerRebal,
@@ -1141,17 +1228,39 @@
       };
       const wide = { key: "wide", name: "V3広め", ...evaluateV3(state.wide, state) };
       const tight = { key: "tight", name: "V3狭め", ...evaluateV3(state.tight, state) };
-      const ranked = [v2, wide, tight].sort((a, b) => b.v3NetApr - a.v3NetApr);
+      const activeStrategies = [v2, ...(wide.enabled ? [wide] : []), ...(tight.enabled ? [tight] : [])];
+      const ranked = activeStrategies.sort((a, b) => b.v3NetApr - a.v3NetApr);
       return { v2, wide, tight, ranked };
+    };
+
+    const normalizeSensitivity = (state) => {
+      const wideOption = inputs.sensitivityBase.querySelector('option[value="wide"]');
+      const tightOption = inputs.sensitivityBase.querySelector('option[value="tight"]');
+      wideOption.disabled = !state.wide.enabled;
+      tightOption.disabled = !state.tight.enabled;
+      if (state.sensitivityBase === "wide" && !state.wide.enabled && state.tight.enabled) {
+        inputs.sensitivityBase.value = "tight";
+        state.sensitivityBase = "tight";
+      }
+      if (state.sensitivityBase === "tight" && !state.tight.enabled && state.wide.enabled) {
+        inputs.sensitivityBase.value = "wide";
+        state.sensitivityBase = "wide";
+      }
+      if (!state.wide.enabled && !state.tight.enabled) {
+        state.sensitivityBase = "wide";
+      }
     };
 
     const renderSummary = (state, all) => {
       const best = all.ranked[0];
       const runner = all.ranked[1];
       $("capitalOut").textContent = formatUsd(state.capital);
+      $("curveMaxXOut").textContent = state.curveMaxX < 1
+        ? `${formatFrequencyAxis(state.curveMaxX)} (${state.curveMaxX.toFixed(2)}回/日)`
+        : `${state.curveMaxX.toFixed(2)}回/日`;
       $("v2AprOut").textContent = formatPct(state.v2Apr, 0);
       $("wideAprOut").textContent = formatPct(state.wide.apr, 0);
-      $("wideRebalsOut").textContent = `${state.wide.rebalsPerDay.toFixed(2)}回/日`;
+      $("wideRebalsOut").textContent = formatFrequency(state.wide);
       $("wideShareOut").textContent = formatPct(state.wide.rebalanceShare * 100, 0);
       $("wideSlippageOut").textContent = formatPct(state.wide.slippage * 100, 2);
       $("wideRangeOut").textContent = formatPct(state.wide.rangePct * 100, 2);
@@ -1162,7 +1271,7 @@
       $("wideGasOut").textContent = formatUsd(state.wide.gas);
       $("wideRatioHint").textContent = `下限 ${state.wide.lowerPrice.toFixed(4)} / 上限 ${state.wide.upperPrice.toFixed(4)}。レンジ要求比率: token0 ${formatPct(state.wide.requiredToken0Share * 100, 1)} / token1 ${formatPct((1 - state.wide.requiredToken0Share) * 100, 1)}。初回IL ${formatPct(state.wide.initialIlPerRebal * 100, 2)} / 再投入IL ${formatPct(state.wide.ilPerRebal * 100, 2)}`;
       $("tightAprOut").textContent = formatPct(state.tight.apr, 0);
-      $("tightRebalsOut").textContent = `${state.tight.rebalsPerDay.toFixed(2)}回/日`;
+      $("tightRebalsOut").textContent = formatFrequency(state.tight);
       $("tightShareOut").textContent = formatPct(state.tight.rebalanceShare * 100, 0);
       $("tightSlippageOut").textContent = formatPct(state.tight.slippage * 100, 2);
       $("tightRangeOut").textContent = formatPct(state.tight.rangePct * 100, 2);
@@ -1179,7 +1288,9 @@
       const bestEdge = best.v3NetApr - state.v2Apr;
       $("decision").innerHTML = `${strategyLabel(best.key, best.name)}優位`;
       $("decision").className = best.key === "v2" ? "info" : "good";
-      $("decisionDetail").innerHTML = `${strategyLabel(runner.key, runner.name)}との差は${formatPct(best.v3NetApr - runner.v3NetApr, 1)}です。`;
+      $("decisionDetail").innerHTML = runner
+        ? `${strategyLabel(runner.key, runner.name)}との差は${formatPct(best.v3NetApr - runner.v3NetApr, 1)}です。`
+        : "V3戦略はどちらも非表示です。";
 
       $("v3NetApr").textContent = formatPct(best.v3NetApr, 1);
       $("v3NetApr").className = best.key === "v2" ? "info" : "good";
@@ -1189,27 +1300,29 @@
       $("edgeUsd").textContent = `V2比 ${formatUsd(state.capital * bestEdge / 100)}`;
       $("breakDiffUsdHead").textContent = `元本${formatUsd(state.capital)}換算差額`;
 
-      const base = state[state.sensitivityBase];
       const baseResult = state.sensitivityBase === "wide" ? all.wide : all.tight;
-      $("requiredApr").textContent = formatPct(baseResult.requiredApr, 1);
-      $("maxRebals").textContent = Number.isFinite(baseResult.maxAnnualRebals)
+      $("requiredApr").textContent = baseResult.enabled ? formatPct(baseResult.requiredApr, 1) : "—";
+      $("maxRebals").textContent = !baseResult.enabled ? "V3非表示"
+        : Number.isFinite(baseResult.maxAnnualRebals)
         ? `${state.sensitivityBase === "wide" ? "広め" : "狭め"} 最大 ${(baseResult.maxAnnualRebals / 365).toFixed(2)}回/日`
         : "最大頻度 制限なし";
 
-      $("annualRebals").textContent = `${all.wide.annualRebals.toFixed(1)} / ${all.tight.annualRebals.toFixed(1)}回`;
-      $("lossPerRebal").textContent = `${formatUsd(all.wide.perRebalLossUsd)} / ${formatUsd(all.tight.perRebalLossUsd)}`;
-      $("wideNetProfit").textContent = formatUsd(all.wide.v3NetProfit);
-      $("wideNetProfit").className = all.wide.edgeApr >= 0 ? "good" : "bad";
+      $("annualRebals").textContent = `${all.wide.enabled ? all.wide.annualRebals.toFixed(1) : "非表示"} / ${all.tight.enabled ? all.tight.annualRebals.toFixed(1) : "非表示"}回`;
+      $("lossPerRebal").textContent = `${all.wide.enabled ? formatUsd(all.wide.perRebalLossUsd) : "非表示"} / ${all.tight.enabled ? formatUsd(all.tight.perRebalLossUsd) : "非表示"}`;
+      $("wideLegend").hidden = !all.wide.enabled;
+      $("tightLegend").hidden = !all.tight.enabled;
+      $("wideNetProfit").textContent = all.wide.enabled ? formatUsd(all.wide.v3NetProfit) : "非表示";
+      $("wideNetProfit").className = all.wide.enabled ? (all.wide.edgeApr >= 0 ? "good" : "bad") : "neutral-value";
       $("wideNetProfitLabel").innerHTML = `${strategyLabel("wide", "V3広め")} 年間純利益 / 元本 ${formatUsd(state.capital)}`;
-      $("wideNetAprText").textContent = `元本 ${formatUsd(state.capital)} × 実質APR ${formatPct(all.wide.v3NetApr, 1)}`;
-      $("tightNetProfit").textContent = formatUsd(all.tight.v3NetProfit);
-      $("tightNetProfit").className = all.tight.edgeApr >= 0 ? "good" : "bad";
+      $("wideNetAprText").textContent = all.wide.enabled ? `元本 ${formatUsd(state.capital)} × 実質APR ${formatPct(all.wide.v3NetApr, 1)}` : "比較対象から除外中";
+      $("tightNetProfit").textContent = all.tight.enabled ? formatUsd(all.tight.v3NetProfit) : "非表示";
+      $("tightNetProfit").className = all.tight.enabled ? (all.tight.edgeApr >= 0 ? "good" : "bad") : "neutral-value";
       $("tightNetProfitLabel").innerHTML = `${strategyLabel("tight", "V3狭め")} 年間純利益 / 元本 ${formatUsd(state.capital)}`;
-      $("tightNetAprText").textContent = `元本 ${formatUsd(state.capital)} × 実質APR ${formatPct(all.tight.v3NetApr, 1)}`;
+      $("tightNetAprText").textContent = all.tight.enabled ? `元本 ${formatUsd(state.capital)} × 実質APR ${formatPct(all.tight.v3NetApr, 1)}` : "比較対象から除外中";
     };
 
     const renderScenarios = (state, all) => {
-      $("scenarioCards").innerHTML = [all.v2, all.wide, all.tight].map((item) => {
+      $("scenarioCards").innerHTML = [all.v2, ...(all.wide.enabled ? [all.wide] : []), ...(all.tight.enabled ? [all.tight] : [])].map((item) => {
         const edge = item.v3NetApr - state.v2Apr;
         const statusClass = item.key === "v2" ? "neutral-value" : edge > 0 ? "good" : edge < 0 ? "bad" : "info";
         const status = edge > 0 ? "V2より有利" : edge < 0 ? "V2より不利" : "基準";
@@ -1220,7 +1333,7 @@
             <strong class="${statusClass}">${formatPct(item.v3NetApr, 1)}</strong>
             <dl>
               <dt>表示APR</dt><dd>${formatPct(item.apr, 1)}</dd>
-              <dt>頻度</dt><dd>${item.rebalsPerDay.toFixed(2)}回/日</dd>
+              <dt>頻度</dt><dd>${item.key === "v2" ? "なし" : formatFrequency(item)}</dd>
               <dt>片側化IL/回</dt><dd>${formatPct((item.ilPerRebal || 0) * 100, 2)}</dd>
               <dt>年間コスト</dt><dd>${formatPct(item.costApr || 0, 1)}</dd>
               <dt>年間利益</dt><dd>${formatUsd(item.v3NetProfit)}</dd>
@@ -1233,6 +1346,8 @@
 
     const renderBreakTable = (state) => {
       const base = state[state.sensitivityBase];
+      const showWide = state.wide.enabled;
+      const showTight = state.tight.enabled;
       const rows = [
         ["なし", 0],
         ["30日に1回", 1 / 30],
@@ -1250,7 +1365,9 @@
         const result = evaluateV3({ ...base, rebalsPerDay }, state);
         const wideDiff = state.wide.apr - result.requiredApr;
         const tightDiff = state.tight.apr - result.requiredApr;
-        const diffUsd = state.capital * Math.max(wideDiff, tightDiff) / 100;
+        const activeDiffs = [showWide ? wideDiff : null, showTight ? tightDiff : null].filter((value) => value !== null);
+        const bestDiff = activeDiffs.length ? Math.max(...activeDiffs) : 0;
+        const diffUsd = state.capital * bestDiff / 100;
         const wideCls = wideDiff >= 0 ? "good" : "bad";
         const tightCls = tightDiff >= 0 ? "good" : "bad";
         return `
@@ -1259,9 +1376,9 @@
             <td>${result.annualRebals.toFixed(1)}</td>
             <td>${formatPct(result.costApr, 1)}</td>
             <td>${formatPct(result.requiredApr, 1)}</td>
-            <td class="${wideCls}">${wideDiff >= 0 ? "+" : ""}${formatPct(wideDiff, 1)}</td>
-            <td class="${tightCls}">${tightDiff >= 0 ? "+" : ""}${formatPct(tightDiff, 1)}</td>
-            <td class="${Math.max(wideDiff, tightDiff) >= 0 ? "good" : "bad"}">${formatUsd(diffUsd)}</td>
+            <td class="${showWide ? wideCls : "neutral-value"}">${showWide ? `${wideDiff >= 0 ? "+" : ""}${formatPct(wideDiff, 1)}` : "—"}</td>
+            <td class="${showTight ? tightCls : "neutral-value"}">${showTight ? `${tightDiff >= 0 ? "+" : ""}${formatPct(tightDiff, 1)}` : "—"}</td>
+            <td class="${bestDiff >= 0 ? "good" : "bad"}">${activeDiffs.length ? formatUsd(diffUsd) : "—"}</td>
           </tr>
         `;
       }).join("");
@@ -1277,17 +1394,18 @@
       ctx.fillRect(0, 0, w, h);
 
       const pad = { l: 62, r: 24, t: 24, b: 44 };
-      const maxX = 8;
-      const wideSamples = Array.from({ length: 161 }, (_, i) => {
-        const x = i / 20;
+      const maxX = state.curveMaxX;
+      const sampleCount = 180;
+      const wideSamples = state.wide.enabled ? Array.from({ length: sampleCount + 1 }, (_, i) => {
+        const x = maxX * i / sampleCount;
         const y = evaluateV3({ ...state.wide, rebalsPerDay: x }, state).v3NetApr;
         return { x, y };
-      });
-      const tightSamples = Array.from({ length: 161 }, (_, i) => {
-        const x = i / 20;
+      }) : [];
+      const tightSamples = state.tight.enabled ? Array.from({ length: sampleCount + 1 }, (_, i) => {
+        const x = maxX * i / sampleCount;
         const y = evaluateV3({ ...state.tight, rebalsPerDay: x }, state).v3NetApr;
         return { x, y };
-      });
+      }) : [];
       const allY = [...wideSamples, ...tightSamples].map((p) => p.y);
       const minY = 0;
       const maxDataY = Math.max(1, state.v2Apr, ...allY);
@@ -1302,12 +1420,15 @@
       ctx.lineWidth = 1;
       ctx.font = "12px Verdana";
       ctx.fillStyle = "#aab4a8";
-      for (let x = 0; x <= maxX; x += 1) {
+      const tickCount = 4;
+      for (let i = 0; i <= tickCount; i += 1) {
+        const x = maxX * i / tickCount;
         ctx.beginPath();
         ctx.moveTo(sx(x), pad.t);
         ctx.lineTo(sx(x), h - pad.b);
         ctx.stroke();
-        ctx.fillText(String(x), sx(x) - 4, h - 18);
+        const label = formatFrequencyAxis(x);
+        ctx.fillText(label, Math.max(8, Math.min(w - 95, sx(x) - 24)), h - 18);
       }
       for (let i = 0; i <= 5; i += 1) {
         const y = minY + (maxY - minY) * i / 5;
@@ -1338,19 +1459,22 @@
         });
         ctx.stroke();
       };
-      drawLine(wideSamples, "#7fc7dd");
-      drawLine(tightSamples, "#9fa8ff");
+      if (state.wide.enabled) drawLine(wideSamples, "#7fc7dd");
+      if (state.tight.enabled) drawLine(tightSamples, "#9fa8ff");
 
       const wideCurrent = evaluateV3(state.wide, state);
       const tightCurrent = evaluateV3(state.tight, state);
-      [[state.wide.rebalsPerDay, wideCurrent.v3NetApr, "#7fc7dd"], [state.tight.rebalsPerDay, tightCurrent.v3NetApr, "#9fa8ff"]].forEach(([x, y, color]) => {
+      [
+        ...(state.wide.enabled ? [[state.wide.rebalsPerDay, wideCurrent.v3NetApr, "#7fc7dd"]] : []),
+        ...(state.tight.enabled ? [[state.tight.rebalsPerDay, tightCurrent.v3NetApr, "#9fa8ff"]] : [])
+      ].forEach(([x, y, color]) => {
         ctx.fillStyle = color;
         ctx.beginPath();
         ctx.arc(sx(Math.min(x, maxX)), sy(y), 6, 0, Math.PI * 2);
         ctx.fill();
       });
       ctx.fillStyle = "#aab4a8";
-      ctx.fillText("rebals/day", w / 2 - 28, h - 5);
+      ctx.fillText(maxX < 1 ? "rebalance interval" : "rebals/day", w / 2 - 42, h - 5);
     };
 
     const renderHeatmap = (state) => {
@@ -1374,6 +1498,7 @@
 
     const render = () => {
       const state = readState();
+      normalizeSensitivity(state);
       const all = evaluateAll(state);
       renderSummary(state, all);
       renderScenarios(state, all);
@@ -1399,8 +1524,10 @@
     $("reset").addEventListener("click", () => {
       inputs.capital.value = 10000;
       inputs.v2Apr.value = 80;
+      inputs.wideEnabled.checked = true;
       inputs.wideApr.value = 100;
       inputs.wideRebalsPerDay.value = 0.2;
+      inputs.wideFrequencyMode.value = "perDay";
       inputs.wideShare.value = 50;
       inputs.wideSlippage.value = 1;
       inputs.wideRange.value = 15;
@@ -1408,7 +1535,8 @@
       inputs.wideInitialRatio.value = 50;
       inputs.wideRecenterRatio.value = 50;
       inputs.wideExitDirection.value = "worst";
-      inputs.wideGas.value = 0;
+      inputs.wideGas.value = 0.01;
+      inputs.tightEnabled.checked = true;
       inputs.tightApr.value = 1700;
       inputs.tightRebalsPerDay.value = 4;
       inputs.tightShare.value = 50;
@@ -1420,6 +1548,7 @@
       inputs.tightExitDirection.value = "worst";
       inputs.tightGas.value = 0.01;
       inputs.sensitivityBase.value = "tight";
+      inputs.curveMaxX.value = 4;
       document.querySelectorAll(".gear-toggle").forEach((button) => {
         button.setAttribute("aria-expanded", "false");
         $(button.getAttribute("aria-controls")).hidden = true;
