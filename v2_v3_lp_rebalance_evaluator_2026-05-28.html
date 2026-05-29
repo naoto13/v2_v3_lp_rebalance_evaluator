@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d1110">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <title>V2 / V3 LP Rebalance Evaluator - 2026-05-28</title>
   <style>
     :root {
@@ -194,6 +196,14 @@
       font-weight: 600;
     }
 
+    .strategy-name {
+      font-weight: 900;
+    }
+
+    .strategy-name.strategy-v2 { color: var(--amber); }
+    .strategy-name.strategy-wide { color: var(--blue); }
+    .strategy-name.strategy-tight { color: var(--steel); }
+
     .gear-toggle {
       width: 32px;
       height: 32px;
@@ -334,6 +344,7 @@
     .bad { color: var(--red); }
     .warn { color: var(--amber); }
     .info { color: var(--blue); }
+    .neutral-value { color: var(--ink); }
 
     .curve-legend {
       display: flex;
@@ -355,7 +366,7 @@
       width: 18px;
       height: 3px;
       border-radius: 3px;
-      background: var(--green);
+      background: var(--steel);
     }
 
     .legend-wide::before { background: var(--blue); }
@@ -723,7 +734,7 @@
       <section class="panel" aria-labelledby="controls-title">
         <div class="panel-head">
           <h2 id="controls-title">入力</h2>
-          <p>V2、V3広め、V3狭めを別々に指定できます。スリッページはリバランス対象額に対する損失率です。</p>
+          <p><span class="strategy-name strategy-v2">V2</span>、<span class="strategy-name strategy-wide">V3広め</span>、<span class="strategy-name strategy-tight">V3狭め</span>を別々に指定できます。スリッページはリバランス対象額に対する損失率です。</p>
         </div>
         <div class="controls">
           <label>
@@ -732,7 +743,7 @@
           </label>
 
           <section class="strategy-input" aria-label="V2 input">
-            <h3>V2 <small>リバランスなし</small></h3>
+            <h3><span class="strategy-name strategy-v2">V2</span> <small>リバランスなし</small></h3>
             <label>
               <span>APR <b id="v2AprOut">80%</b></span>
               <input id="v2Apr" type="range" min="0" max="500" step="1" value="80">
@@ -741,7 +752,7 @@
 
           <section class="strategy-input" aria-label="V3 wide input">
             <h3>
-              <span>V3広め <small>例: 上下15%</small></span>
+              <span><span class="strategy-name strategy-wide">V3広め</span> <small>例: 上下15%</small></span>
               <button class="gear-toggle" type="button" aria-expanded="false" aria-controls="wideAdvanced" title="詳細設定">⚙</button>
             </h3>
             <label>
@@ -802,7 +813,7 @@
 
           <section class="strategy-input" aria-label="V3 tight input">
             <h3>
-              <span>V3狭め <small>例: 1tick</small></span>
+              <span><span class="strategy-name strategy-tight">V3狭め</span> <small>例: 1tick</small></span>
               <button class="gear-toggle" type="button" aria-expanded="false" aria-controls="tightAdvanced" title="詳細設定">⚙</button>
             </h3>
             <label>
@@ -862,7 +873,7 @@
           </section>
 
           <label>
-            <span>損益分岐表のV3条件 <b id="sensitivityBaseOut">V3狭め</b></span>
+            <span>損益分岐表のV3条件 <b id="sensitivityBaseOut"><span class="strategy-name strategy-tight">V3狭め</span></b></span>
             <select id="sensitivityBase">
               <option value="tight" selected>V3狭めのコスト条件</option>
               <option value="wide">V3広めのコスト条件</option>
@@ -887,12 +898,12 @@
             <em>広め / 狭め</em>
           </div>
           <div class="metric">
-            <small id="wideNetProfitLabel">V3広め 年間純利益</small>
+            <small id="wideNetProfitLabel"><span class="strategy-name strategy-wide">V3広め</span> 年間純利益</small>
             <strong id="wideNetProfit">-</strong>
             <em id="wideNetAprText">-</em>
           </div>
           <div class="metric">
-            <small id="tightNetProfitLabel">V3狭め 年間純利益</small>
+            <small id="tightNetProfitLabel"><span class="strategy-name strategy-tight">V3狭め</span> 年間純利益</small>
             <strong id="tightNetProfit">-</strong>
             <em id="tightNetAprText">-</em>
           </div>
@@ -930,9 +941,9 @@
               <p>横軸はリバランス回数/日、縦軸は実質APR。広め/狭めそれぞれのコスト条件で描画します。</p>
             </div>
             <div class="curve-legend">
-              <span class="legend-dot legend-wide">V3広め</span>
-              <span class="legend-dot">V3狭め</span>
-              <span class="legend-dot legend-v2">V2</span>
+              <span class="legend-dot legend-wide"><span class="strategy-name strategy-wide">V3広め</span></span>
+              <span class="legend-dot"><span class="strategy-name strategy-tight">V3狭め</span></span>
+              <span class="legend-dot legend-v2"><span class="strategy-name strategy-v2">V2</span></span>
             </div>
             <canvas id="curve" width="980" height="360" aria-label="V3実質APRカーブ"></canvas>
           </section>
@@ -1002,6 +1013,7 @@
     })}%`;
 
     const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+    const strategyLabel = (key, name) => `<span class="strategy-name strategy-${key}">${name}</span>`;
 
     const v3RangeStats = (rangePct, rangeMode) => {
       const width = clamp(rangePct, 0.0001, 0.99);
@@ -1160,16 +1172,18 @@
       $("tightIlOut").textContent = formatPct(state.tight.ilPerRebal * 100, 2);
       $("tightGasOut").textContent = formatUsd(state.tight.gas);
       $("tightRatioHint").textContent = `下限 ${state.tight.lowerPrice.toFixed(4)} / 上限 ${state.tight.upperPrice.toFixed(4)}。レンジ要求比率: token0 ${formatPct(state.tight.requiredToken0Share * 100, 1)} / token1 ${formatPct((1 - state.tight.requiredToken0Share) * 100, 1)}。初回IL ${formatPct(state.tight.initialIlPerRebal * 100, 2)} / 再投入IL ${formatPct(state.tight.ilPerRebal * 100, 2)}`;
-      $("sensitivityBaseOut").textContent = state.sensitivityBase === "wide" ? "V3広め" : "V3狭め";
+      $("sensitivityBaseOut").innerHTML = state.sensitivityBase === "wide"
+        ? strategyLabel("wide", "V3広め")
+        : strategyLabel("tight", "V3狭め");
 
       const bestEdge = best.v3NetApr - state.v2Apr;
-      $("decision").textContent = `${best.name}優位`;
+      $("decision").innerHTML = `${strategyLabel(best.key, best.name)}優位`;
       $("decision").className = best.key === "v2" ? "info" : "good";
-      $("decisionDetail").textContent = `${runner.name}との差は${formatPct(best.v3NetApr - runner.v3NetApr, 1)}です。`;
+      $("decisionDetail").innerHTML = `${strategyLabel(runner.key, runner.name)}との差は${formatPct(best.v3NetApr - runner.v3NetApr, 1)}です。`;
 
       $("v3NetApr").textContent = formatPct(best.v3NetApr, 1);
       $("v3NetApr").className = best.key === "v2" ? "info" : "good";
-      $("v3CostApr").textContent = `最優位: ${best.name}`;
+      $("v3CostApr").innerHTML = `最優位: ${strategyLabel(best.key, best.name)}`;
       $("edgeApr").textContent = `${bestEdge >= 0 ? "+" : ""}${formatPct(bestEdge, 1)}`;
       $("edgeApr").className = bestEdge >= 0 ? "good" : "bad";
       $("edgeUsd").textContent = `V2比 ${formatUsd(state.capital * bestEdge / 100)}`;
@@ -1186,23 +1200,23 @@
       $("lossPerRebal").textContent = `${formatUsd(all.wide.perRebalLossUsd)} / ${formatUsd(all.tight.perRebalLossUsd)}`;
       $("wideNetProfit").textContent = formatUsd(all.wide.v3NetProfit);
       $("wideNetProfit").className = all.wide.edgeApr >= 0 ? "good" : "bad";
-      $("wideNetProfitLabel").textContent = `V3広め 年間純利益 / 元本 ${formatUsd(state.capital)}`;
+      $("wideNetProfitLabel").innerHTML = `${strategyLabel("wide", "V3広め")} 年間純利益 / 元本 ${formatUsd(state.capital)}`;
       $("wideNetAprText").textContent = `元本 ${formatUsd(state.capital)} × 実質APR ${formatPct(all.wide.v3NetApr, 1)}`;
       $("tightNetProfit").textContent = formatUsd(all.tight.v3NetProfit);
       $("tightNetProfit").className = all.tight.edgeApr >= 0 ? "good" : "bad";
-      $("tightNetProfitLabel").textContent = `V3狭め 年間純利益 / 元本 ${formatUsd(state.capital)}`;
+      $("tightNetProfitLabel").innerHTML = `${strategyLabel("tight", "V3狭め")} 年間純利益 / 元本 ${formatUsd(state.capital)}`;
       $("tightNetAprText").textContent = `元本 ${formatUsd(state.capital)} × 実質APR ${formatPct(all.tight.v3NetApr, 1)}`;
     };
 
     const renderScenarios = (state, all) => {
       $("scenarioCards").innerHTML = [all.v2, all.wide, all.tight].map((item) => {
         const edge = item.v3NetApr - state.v2Apr;
-        const statusClass = edge > 0 ? "good" : edge < 0 ? "bad" : "info";
+        const statusClass = item.key === "v2" ? "neutral-value" : edge > 0 ? "good" : edge < 0 ? "bad" : "info";
         const status = edge > 0 ? "V2より有利" : edge < 0 ? "V2より不利" : "基準";
         return `
           <article class="scenario">
             <small>${status}</small>
-            <h3>${item.name}</h3>
+            <h3>${strategyLabel(item.key, item.name)}</h3>
             <strong class="${statusClass}">${formatPct(item.v3NetApr, 1)}</strong>
             <dl>
               <dt>表示APR</dt><dd>${formatPct(item.apr, 1)}</dd>
@@ -1325,11 +1339,11 @@
         ctx.stroke();
       };
       drawLine(wideSamples, "#7fc7dd");
-      drawLine(tightSamples, "#70d89e");
+      drawLine(tightSamples, "#9fa8ff");
 
       const wideCurrent = evaluateV3(state.wide, state);
       const tightCurrent = evaluateV3(state.tight, state);
-      [[state.wide.rebalsPerDay, wideCurrent.v3NetApr, "#7fc7dd"], [state.tight.rebalsPerDay, tightCurrent.v3NetApr, "#70d89e"]].forEach(([x, y, color]) => {
+      [[state.wide.rebalsPerDay, wideCurrent.v3NetApr, "#7fc7dd"], [state.tight.rebalsPerDay, tightCurrent.v3NetApr, "#9fa8ff"]].forEach(([x, y, color]) => {
         ctx.fillStyle = color;
         ctx.beginPath();
         ctx.arc(sx(Math.min(x, maxX)), sy(y), 6, 0, Math.PI * 2);
